@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Geopolitical Market Analyzer – QuantEdge</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap');
+
+:root {
+  --bg: #06080e;
+  --s1: #090c14;
+  --s2: #0d1220;
+  --border: #141e30;
+  --border2: #1e2e48;
+  --accent: #e8a020;
+  --red: #e83030;
+  --green: #20c060;
+  --blue: #2080ff;
+  --cyan: #00d4ff;
+  --text: #c8d8f0;
+  --muted: #4a6080;
+  --muted2: #7090b0;
+  --alert: #ff4020;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Barlow Condensed', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* SCANLINE EFFECT */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.03) 2px,
+    rgba(0,0,0,0.03) 4px
+  );
+  pointer-events: none;
+  z-index: 1000;
+}
+
+/* NOISE */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.4;
+}
+
+/* ALERT BANNER */
+.alert-banner {
+  background: var(--alert);
+  padding: 6px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 1px;
+  position: relative;
+  z-index: 10;
+  overflow: hidden;
+}
+
+.alert-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+  animation: shimmer 2s infinite;
+}
+
+@keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+.alert-dot { width: 8px; height: 8px; background: #fff; border-radius: 50%; animation: blink 1s infinite; }
+@keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0.2; } }
+
+.alert-ticker {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  color: #fff;
+  font-weight: 500;
+}
+
+/* HEADER */
+header {
+  position: relative;
+  z-index: 10;
+  background: var(--s1);
+  border-bottom: 1px solid var(--border2);
+  padding: 14px 20px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 16px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-icon {
+  width: 38px; height: 38px;
+  background: var(--accent);
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.brand-text h1 {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #fff;
+  line-height: 1;
+}
+
+.brand-text p {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  color: var(--accent);
+  letter-spacing: 2px;
+  margin-top: 2px;
+}
+
+.header-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.live-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(232,160,32,0.15);
+  border: 1px solid rgba(232,160,32,0.3);
+  padding: 4px 10px;
+  border-radius: 2px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--accent);
+}
+
+.live-dot2 { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: blink 1.5s infinite; }
+
+.header-time {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  color: var(--muted);
+}
+
+/* CONFLICT STATUS */
+.conflict-bar {
+  position: relative;
+  z-index: 10;
+  background: var(--s2);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 1px;
+}
+
+.conflict-item {
+  padding: 8px 16px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.conflict-item:last-child { border-right: none; }
+
+.c-flag { font-size: 20px; }
+
+.c-info { flex: 1; }
+.c-name {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #fff;
+  line-height: 1;
+  margin-bottom: 2px;
+}
+.c-status {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+.c-status.warn { color: var(--accent); }
+.c-status.ok { color: var(--green); }
+.c-status.danger { color: var(--red); }
+
+.tension-meter {
+  width: 60px;
+}
+.tension-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  color: var(--muted);
+  margin-bottom: 3px;
+  text-align: right;
+}
+.tension-bar {
+  height: 4px;
+  background: var(--border2);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.tension-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 1s ease;
+}
+
+/* MAIN GRID */
+.main {
+  position: relative;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 0;
+  min-height: calc(100vh - 180px);
+}
+
+/* LEFT PANEL */
+.left-panel { border-right: 1px solid var(--border); }
+
+/* SCENARIO */
+.scenario-section {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.section-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--accent);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+.scenario-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.scenario-card {
+  background: var(--s2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+
+.scenario-card.active {
+  border-color: var(--accent);
+  background: rgba(232,160,32,0.06);
+}
+
+.scenario-card:hover:not(.active) { border-color: var(--border2); }
+
+.sc-prob {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.sc-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 1px;
+  margin-bottom: 8px;
+}
+
+.sc-bar {
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.sc-fill { height: 100%; border-radius: 2px; }
+
+.sc-desc {
+  font-size: 11px;
+  color: var(--muted2);
+  line-height: 1.5;
+}
+
+/* MARKET IMPACT */
+.impact-section {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.impact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.asset-card {
+  background: var(--s2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: border-color 0.2s;
+}
+.asset-card:hover { border-color: var(--border2); }
+
+.asset-icon { font-size: 22px; flex-shrink: 0; }
+
+.asset-info { flex: 1; min-width: 0; }
+.asset-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 0.5px;
+  margin-bottom: 2px;
+}
+.asset-ticker {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.asset-signal {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.signal-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 1px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  font-weight: 600;
+}
+.sig-bull { background: rgba(32,192,96,0.15); color: var(--green); border: 1px solid rgba(32,192,96,0.3); }
+.sig-bear { background: rgba(232,48,48,0.15); color: var(--red); border: 1px solid rgba(232,48,48,0.3); }
+.sig-neut { background: rgba(74,96,128,0.15); color: var(--muted2); border: 1px solid rgba(74,96,128,0.3); }
+
+.asset-move {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 600;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.asset-move.up { color: var(--green); }
+.asset-move.down { color: var(--red); }
+
+.mini-chart { width: 60px; height: 30px; flex-shrink: 0; }
+
+/* SP500 DETAIL */
+.sp500-section {
+  padding: 16px 20px;
+}
+
+.sp500-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.sp500-price {
+  font-size: 36px;
+  font-weight: 800;
+  color: #fff;
+  line-height: 1;
+}
+.sp500-change { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--green); }
+.sp500-label { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--muted); letter-spacing: 1px; }
+
+.sp500-scenarios {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sp-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--s2);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+
+.sp-label { font-size: 12px; font-weight: 600; flex: 1; letter-spacing: 0.5px; }
+.sp-target { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; }
+.sp-pct { font-family: 'JetBrains Mono', monospace; font-size: 11px; min-width: 55px; text-align: right; }
+
+/* RIGHT PANEL */
+.right-panel {
+  background: var(--s1);
+  display: flex;
+  flex-direction: column;
+}
+
+/* NEWS */
+.news-section {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  flex: 1;
+}
+
+.news-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.news-item {
+  background: var(--s2);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--border2);
+  transition: all 0.2s;
+  animation: slideIn 0.4s ease both;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.news-item.high { border-left-color: var(--alert); }
+.news-item.medium { border-left-color: var(--accent); }
+.news-item.low { border-left-color: var(--blue); }
+
+.news-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+.news-source {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+.news-time {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  color: var(--muted);
+}
+.news-text {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.news-impact {
+  margin-top: 5px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+.impact-high { color: var(--alert); }
+.impact-med { color: var(--accent); }
+.impact-low { color: var(--blue); }
+
+/* INDICATORS */
+.indicators-section {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.indicator-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ind-card {
+  background: var(--s2);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 8px 10px;
+}
+
+.ind-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  color: var(--muted);
+  letter-spacing: 1px;
+  margin-bottom: 4px;
+}
+
+.ind-value {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  margin-bottom: 2px;
+}
+
+.ind-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+}
+
+/* FOOTER */
+footer {
+  position: relative;
+  z-index: 10;
+  background: var(--s1);
+  border-top: 1px solid var(--border);
+  padding: 10px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.footer-brand {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  color: var(--muted);
+}
+.footer-brand span { color: var(--accent); }
+
+.footer-disclaimer {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  color: var(--muted);
+  letter-spacing: 0.5px;
+}
+
+/* CANVAS */
+canvas { display: block; }
+
+@media (max-width: 900px) {
+  .main { grid-template-columns: 1fr; }
+  .left-panel { border-right: none; border-bottom: 1px solid var(--border); }
+  .scenario-cards { grid-template-columns: 1fr; }
+  .impact-grid { grid-template-columns: 1fr; }
+  .conflict-bar { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- ALERT -->
+<div class="alert-banner">
+  <div class="alert-dot"></div>
+  <div class="alert-ticker">
+    ⚡ BREAKING: Trump declares US-Iran deal "largely negotiated" — Strait of Hormuz reopening imminent — Brent crude -4.2% — S&P500 futures +1.8% — Gold -1.4% — Defense stocks under pressure &nbsp;&nbsp;&nbsp;&nbsp;
+    ⚡ BREAKING: Trump declares US-Iran deal "largely negotiated" — Strait of Hormuz reopening imminent — Brent crude -4.2% — S&P500 futures +1.8% — Gold -1.4% — Defense stocks under pressure
+  </div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="brand">
+    <div class="brand-icon">🌍</div>
+    <div class="brand-text">
+      <h1>Geopolitical Market Analyzer</h1>
+      <p>US · ISRAEL · IRAN CONFLICT — MARKET IMPACT ENGINE · QUANTEDGE SOLUTIONS</p>
+    </div>
+  </div>
+  <div class="header-status">
+    <div class="live-badge"><div class="live-dot2"></div>LIVE ANALYSIS</div>
+    <div class="header-time" id="live-time">—</div>
+  </div>
+</header>
+
+<!-- CONFLICT STATUS -->
+<div class="conflict-bar">
+  <div class="conflict-item">
+    <div class="c-flag">🇺🇸</div>
+    <div class="c-info">
+      <div class="c-name">UNITED STATES</div>
+      <div class="c-status ok">⬤ DIPLOMATIC PUSH — DEAL CLOSE</div>
+    </div>
+    <div class="tension-meter">
+      <div class="tension-label">TENSION 35%</div>
+      <div class="tension-bar"><div class="tension-fill" style="width:35%;background:#20c060"></div></div>
+    </div>
+  </div>
+  <div class="conflict-item">
+    <div class="c-flag">🇮🇱</div>
+    <div class="c-info">
+      <div class="c-name">ISRAEL</div>
+      <div class="c-status warn">⬤ SECURITY CABINET MEETING</div>
+    </div>
+    <div class="tension-meter">
+      <div class="tension-label">TENSION 65%</div>
+      <div class="tension-bar"><div class="tension-fill" style="width:65%;background:#e8a020"></div></div>
+    </div>
+  </div>
+  <div class="conflict-item">
+    <div class="c-flag">🇮🇷</div>
+    <div class="c-info">
+      <div class="c-name">IRAN</div>
+      <div class="c-status warn">⬤ REVIEWING US PROPOSAL — 48H</div>
+    </div>
+    <div class="tension-meter">
+      <div class="tension-label">TENSION 55%</div>
+      <div class="tension-bar"><div class="tension-fill" style="width:55%;background:#e8a020"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- LEFT -->
+  <div class="left-panel">
+
+    <!-- SCENARIOS -->
+    <div class="scenario-section">
+      <div class="section-label">SCENARIO PROBABILITY ENGINE</div>
+      <div class="scenario-cards">
+        <div class="scenario-card active" onclick="setScenario(0)">
+          <div class="sc-prob" style="color:var(--green)">55%</div>
+          <div class="sc-label" style="color:var(--green)">DEAL SIGNED</div>
+          <div class="sc-bar"><div class="sc-fill" style="width:55%;background:var(--green)"></div></div>
+          <div class="sc-desc">Full ceasefire. Hormuz reopens. Sanctions lifted. Risk-on rally across markets.</div>
+        </div>
+        <div class="scenario-card" onclick="setScenario(1)">
+          <div class="sc-prob" style="color:var(--accent)">30%</div>
+          <div class="sc-label" style="color:var(--accent)">PARTIAL DEAL</div>
+          <div class="sc-bar"><div class="sc-fill" style="width:30%;background:var(--accent)"></div></div>
+          <div class="sc-desc">60-day ceasefire only. Nuclear issue deferred. Markets cautiously positive.</div>
+        </div>
+        <div class="scenario-card" onclick="setScenario(2)">
+          <div class="sc-prob" style="color:var(--red)">15%</div>
+          <div class="sc-label" style="color:var(--red)">COLLAPSE</div>
+          <div class="sc-bar"><div class="sc-fill" style="width:15%;background:var(--red)"></div></div>
+          <div class="sc-desc">Talks fail. US resumes blockade. Oil spikes. Flight to safety. S&P -5%.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MARKET IMPACT -->
+    <div class="impact-section">
+      <div class="section-label">ASSET IMPACT MATRIX — DEAL SIGNED SCENARIO</div>
+      <div class="impact-grid" id="impact-grid">
+        <!-- rendered by JS -->
+      </div>
+    </div>
+
+    <!-- SP500 DETAIL -->
+    <div class="sp500-section">
+      <div class="section-label">S&P 500 DEEP ANALYSIS — KEY ASSET FOR CLIENTS</div>
+      <div class="sp500-header">
+        <div>
+          <div class="sp500-price">5,847</div>
+          <div class="sp500-change">▲ +1.8% pre-market · Deal euphoria</div>
+          <div class="sp500-label" style="margin-top:4px">SPX · MAY 24 2026 · 05:58 ET</div>
+        </div>
+        <canvas id="sp500-spark" width="160" height="70"></canvas>
+      </div>
+      <div class="sp500-scenarios">
+        <div class="sp-row">
+          <div class="sp-label" style="color:var(--green)">🟢 DEAL SIGNED</div>
+          <div class="sp-target" style="color:var(--green)">6,200</div>
+          <div class="sp-pct" style="color:var(--green)">▲ +6.0%</div>
+        </div>
+        <div class="sp-row">
+          <div class="sp-label" style="color:var(--accent)">🟡 PARTIAL DEAL</div>
+          <div class="sp-target" style="color:var(--accent)">5,980</div>
+          <div class="sp-pct" style="color:var(--accent)">▲ +2.3%</div>
+        </div>
+        <div class="sp-row">
+          <div class="sp-label" style="color:var(--muted2)">⚪ STATUS QUO</div>
+          <div class="sp-target" style="color:var(--muted2)">5,720</div>
+          <div class="sp-pct" style="color:var(--muted2)">▼ -2.2%</div>
+        </div>
+        <div class="sp-row">
+          <div class="sp-label" style="color:var(--red)">🔴 COLLAPSE</div>
+          <div class="sp-target" style="color:var(--red)">5,560</div>
+          <div class="sp-pct" style="color:var(--red)">▼ -4.9%</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="right-panel">
+
+    <!-- NEWS -->
+    <div class="news-section">
+      <div class="section-label">LIVE NEWS FEED — MARKET IMPACT SCORED</div>
+      <div class="news-feed" id="news-feed"></div>
+    </div>
+
+    <!-- INDICATORS -->
+    <div class="indicators-section">
+      <div class="section-label">FEAR & VOLATILITY INDICATORS</div>
+      <div class="indicator-grid">
+        <div class="ind-card">
+          <div class="ind-label">VIX INDEX</div>
+          <div class="ind-value" style="color:var(--accent)">22.4</div>
+          <div class="ind-sub" style="color:var(--accent)">▼ Elevated · Falling</div>
+        </div>
+        <div class="ind-card">
+          <div class="ind-label">OIL (WTI)</div>
+          <div class="ind-value" style="color:var(--red)">$101.06</div>
+          <div class="ind-sub" style="color:var(--red)">▼ -1.2% · Hormuz fears</div>
+        </div>
+        <div class="ind-card">
+          <div class="ind-label">GOLD (XAU)</div>
+          <div class="ind-value" style="color:var(--red)">$3,210</div>
+          <div class="ind-sub" style="color:var(--red)">▼ -1.4% · Risk-on</div>
+        </div>
+        <div class="ind-card">
+          <div class="ind-label">BRENT CRUDE</div>
+          <div class="ind-value" style="color:var(--red)">$108.60</div>
+          <div class="ind-sub" style="color:var(--red)">▼ -4.2% · Deal hopes</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-brand">
+    QUANTEDGE SOLUTIONS · <span>github.com/cris-devtrading</span> · quantedgelatam@gmail.com
+  </div>
+  <div class="footer-disclaimer">
+    FOR INFORMATIONAL PURPOSES ONLY · NOT FINANCIAL ADVICE · DATA: LIVE FEEDS + AI ANALYSIS
+  </div>
+</footer>
+
+<script>
+// TIME
+function updateTime() {
+  const now = new Date();
+  document.getElementById('live-time').textContent =
+    now.toLocaleDateString('en-US', {month:'short',day:'2-digit',year:'numeric'}) + ' · ' +
+    now.toLocaleTimeString('en-US', {hour12:false});
+}
+updateTime();
+setInterval(updateTime, 1000);
+
+// ASSETS DATA
+const scenarios = [
+  // DEAL SIGNED
+  [
+    { icon:'🛢️', name:'Crude Oil', ticker:'WTI/BRENT', sig:'BEARISH', sigClass:'sig-bear', move:'-8% to -15%', dir:'down', desc:'Hormuz reopens, supply surge' },
+    { icon:'🥇', name:'Gold', ticker:'XAU/USD', sig:'BEARISH', sigClass:'sig-bear', move:'-3% to -6%', dir:'down', desc:'Risk-on, safe haven out' },
+    { icon:'📈', name:'S&P 500', ticker:'SPX', sig:'BULLISH', sigClass:'sig-bull', move:'+4% to +8%', dir:'up', desc:'Risk appetite returns' },
+    { icon:'✈️', name:'Airlines/Transport', ticker:'XAL/XTN', sig:'BULLISH', sigClass:'sig-bull', move:'+6% to +12%', dir:'up', desc:'Routes reopen, fuel costs drop' },
+    { icon:'🔒', name:'Defense Stocks', ticker:'RTX/LMT/NOC', sig:'BEARISH', sigClass:'sig-bear', move:'-4% to -8%', dir:'down', desc:'War premium exits' },
+    { icon:'💵', name:'USD Index', ticker:'DXY', sig:'NEUTRAL', sigClass:'sig-neut', move:'-0.5% to +0.5%', dir:'', desc:'Mixed forces, watch Fed' },
+    { icon:'🌊', name:'Shipping/Energy', ticker:'FRO/STNG', sig:'BULLISH', sigClass:'sig-bull', move:'+8% to +15%', dir:'up', desc:'Strait opens, routes normalize' },
+    { icon:'🌍', name:'EM Markets', ticker:'EEM/VWO', sig:'BULLISH', sigClass:'sig-bull', move:'+3% to +6%', dir:'up', desc:'Risk-on boosts emerging mkts' },
+  ],
+  // PARTIAL
+  [
+    { icon:'🛢️', name:'Crude Oil', ticker:'WTI/BRENT', sig:'NEUTRAL', sigClass:'sig-neut', move:'-3% to -5%', dir:'down', desc:'Cautious relief, uncertainty remains' },
+    { icon:'🥇', name:'Gold', ticker:'XAU/USD', sig:'NEUTRAL', sigClass:'sig-neut', move:'-1% to -2%', dir:'down', desc:'Mild risk-on, hedges remain' },
+    { icon:'📈', name:'S&P 500', ticker:'SPX', sig:'BULLISH', sigClass:'sig-bull', move:'+1% to +3%', dir:'up', desc:'Cautious optimism' },
+    { icon:'✈️', name:'Airlines/Transport', ticker:'XAL/XTN', sig:'BULLISH', sigClass:'sig-bull', move:'+2% to +5%', dir:'up', desc:'Partial route improvement' },
+    { icon:'🔒', name:'Defense Stocks', ticker:'RTX/LMT/NOC', sig:'NEUTRAL', sigClass:'sig-neut', move:'-1% to -3%', dir:'down', desc:'Mild pressure, conflict ongoing' },
+    { icon:'💵', name:'USD Index', ticker:'DXY', sig:'BULLISH', sigClass:'sig-bull', move:'+0.3% to +0.8%', dir:'up', desc:'Safe haven mild bid' },
+    { icon:'🌊', name:'Shipping/Energy', ticker:'FRO/STNG', sig:'NEUTRAL', sigClass:'sig-neut', move:'+2% to +4%', dir:'up', desc:'Partial Hormuz access' },
+    { icon:'🌍', name:'EM Markets', ticker:'EEM/VWO', sig:'NEUTRAL', sigClass:'sig-neut', move:'+1% to +2%', dir:'up', desc:'Cautious inflows' },
+  ],
+  // COLLAPSE
+  [
+    { icon:'🛢️', name:'Crude Oil', ticker:'WTI/BRENT', sig:'BULLISH', sigClass:'sig-bull', move:'+10% to +20%', dir:'up', desc:'Hormuz blockade, supply shock' },
+    { icon:'🥇', name:'Gold', ticker:'XAU/USD', sig:'BULLISH', sigClass:'sig-bull', move:'+3% to +6%', dir:'up', desc:'Flight to safety surge' },
+    { icon:'📈', name:'S&P 500', ticker:'SPX', sig:'BEARISH', sigClass:'sig-bear', move:'-4% to -8%', dir:'down', desc:'Risk-off, war premium back' },
+    { icon:'✈️', name:'Airlines/Transport', ticker:'XAL/XTN', sig:'BEARISH', sigClass:'sig-bear', move:'-8% to -15%', dir:'down', desc:'Fuel costs explode' },
+    { icon:'🔒', name:'Defense Stocks', ticker:'RTX/LMT/NOC', sig:'BULLISH', sigClass:'sig-bull', move:'+5% to +12%', dir:'up', desc:'War premium returns' },
+    { icon:'💵', name:'USD Index', ticker:'DXY', sig:'BULLISH', sigClass:'sig-bull', move:'+1% to +2%', dir:'up', desc:'Safe haven demand' },
+    { icon:'🌊', name:'Shipping/Energy', ticker:'FRO/STNG', sig:'BEARISH', sigClass:'sig-bear', move:'-10% to -20%', dir:'down', desc:'Strait closed, routes blocked' },
+    { icon:'🌍', name:'EM Markets', ticker:'EEM/VWO', sig:'BEARISH', sigClass:'sig-bear', move:'-4% to -8%', dir:'down', desc:'Risk-off, capital flight' },
+  ]
+];
+
+let currentScenario = 0;
+
+function setScenario(idx) {
+  currentScenario = idx;
+  document.querySelectorAll('.scenario-card').forEach((c,i) => c.classList.toggle('active', i===idx));
+  renderAssets(scenarios[idx]);
+}
+
+function renderAssets(data) {
+  const grid = document.getElementById('impact-grid');
+  grid.innerHTML = data.map(a => `
+    <div class="asset-card">
+      <div class="asset-icon">${a.icon}</div>
+      <div class="asset-info">
+        <div class="asset-name">${a.name}</div>
+        <div class="asset-ticker">${a.ticker}</div>
+        <div class="asset-signal">
+          <span class="signal-badge ${a.sigClass}">${a.sig}</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted2)">${a.desc}</span>
+        </div>
+      </div>
+      <div class="asset-move ${a.dir}">${a.move}</div>
+    </div>
+  `).join('');
+}
+
+renderAssets(scenarios[0]);
+
+// SP500 SPARKLINE
+function drawSpark() {
+  const canvas = document.getElementById('sp500-spark');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  const data = [5420,5380,5510,5490,5610,5580,5650,5700,5720,5680,5760,5800,5847];
+  const min = Math.min(...data) - 50;
+  const max = Math.max(...data) + 50;
+  const toX = i => (i/(data.length-1))*W;
+  const toY = v => H - ((v-min)/(max-min))*H;
+
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'rgba(32,192,96,0.3)');
+  grad.addColorStop(1,'rgba(32,192,96,0)');
+
+  ctx.beginPath();
+  data.forEach((v,i) => i===0?ctx.moveTo(toX(i),toY(v)):ctx.lineTo(toX(i),toY(v)));
+  ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+
+  ctx.beginPath();
+  data.forEach((v,i) => i===0?ctx.moveTo(toX(i),toY(v)):ctx.lineTo(toX(i),toY(v)));
+  ctx.strokeStyle = '#20c060'; ctx.lineWidth = 2; ctx.stroke();
+
+  // Last point dot
+  const lx = toX(data.length-1), ly = toY(data[data.length-1]);
+  ctx.beginPath(); ctx.arc(lx,ly,3,0,Math.PI*2);
+  ctx.fillStyle = '#20c060'; ctx.fill();
+}
+
+drawSpark();
+
+// NEWS FEED
+const NEWS = [
+  { priority:'high', source:'REUTERS', time:'05:52', text:'Trump: US-Iran agreement "largely negotiated", Strait of Hormuz reopening included in deal terms.', impact:'⚡ CRITICAL MARKET IMPACT', iClass:'impact-high' },
+  { priority:'high', source:'TIMES OF ISRAEL', time:'05:47', text:'Netanyahu convenes emergency security cabinet over emerging deal — concerns about Lebanon clause and nuclear timeline.', impact:'⚡ GEOPOLITICAL RISK', iClass:'impact-high' },
+  { priority:'medium', source:'AL JAZEERA', time:'05:31', text:'Iran reviews US proposal — response expected within 48 hours. Diplomacy "continuing" per Tehran officials.', impact:'⚠ MARKET WATCH', iClass:'impact-med' },
+  { priority:'medium', source:'AXIOS', time:'05:18', text:'MoU framework includes: halt on enrichment, uranium stockpile extraction, US sanctions lift, Hormuz reopening.', impact:'⚠ DEAL TERMS — OIL BEARISH', iClass:'impact-med' },
+  { priority:'low', source:'BLOOMBERG', time:'04:55', text:'Brent crude falls to $108.60 (-4.2%) as diplomacy advances. WTI at $101.06. Energy sector risk repricing.', impact:'ℹ OIL MARKET IMPACT', iClass:'impact-low' },
+  { priority:'low', source:'FT', time:'04:40', text:'Defense stocks (RTX, LMT, NOC) down 2-3% in pre-market. War premium unwinding on deal optimism.', impact:'ℹ DEFENSE SECTOR', iClass:'impact-low' },
+];
+
+function renderNews() {
+  const feed = document.getElementById('news-feed');
+  NEWS.forEach((n, i) => {
+    setTimeout(() => {
+      const div = document.createElement('div');
+      div.className = `news-item ${n.priority}`;
+      div.style.animationDelay = (i * 0.1) + 's';
+      div.innerHTML = `
+        <div class="news-meta">
+          <span class="news-source">${n.source}</span>
+          <span class="news-time">${n.time} ET</span>
+        </div>
+        <div class="news-text">${n.text}</div>
+        <div class="news-impact ${n.iClass}">${n.impact}</div>
+      `;
+      feed.appendChild(div);
+    }, i * 300);
+  });
+}
+
+renderNews();
+</script>
+</body>
+</html>
